@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HomeStock — Inventory & Grocery Tracker</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons via CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Hide scrollbars on horizontal filter pills while keeping scrollability */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        /* Smooth tap highlight removal for mobile feel */
+        * { -webkit-tap-highlight-color: transparent; }
+        /* Safe area padding for notched phones */
+        .pb-safe { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+        .bottom-nav-safe { padding-bottom: env(safe-area-inset-bottom); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-in { animation: fadeIn 0.2s ease-out forwards; }
+    </style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans antialiased transition-colors duration-200 min-h-screen">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
+        <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm">
+                    <i data-lucide="package-check" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold leading-tight tracking-tight">HomeStock</h1>
+                    <p id="header-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Family Inventory</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1">
+                <button id="theme-toggle" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Toggle theme">
+                    <i data-lucide="moon" class="w-5 h-5 dark:hidden"></i>
+                    <i data-lucide="sun" class="w-5 h-5 hidden dark:block"></i>
+                </button>
+                <button id="settings-btn" class="p-2.5 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition" aria-label="Backup & Settings">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="max-w-lg mx-auto px-4 pt-4 pb-safe">
+
+        <!-- Stats Summary Strip (Visible on Inventory & Expiring tabs) -->
+        <div id="stats-strip" class="grid grid-cols-3 gap-2.5 mb-4">
+            <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-center shadow-sm">
+                <div id="stat-total" class="text-xl font-bold text-slate-900 dark:text-white">0</div>
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Items</div>
+            </div>
+            <button onclick="switchTab('expiring')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-center shadow-sm hover:border-amber-400 transition">
+                <div id="stat-expiring" class="text-xl font-bold text-amber-500">0</div>
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Expiring</div>
+            </button>
+            <button onclick="switchTab('shopping')" class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 text-center shadow-sm hover:border-rose-400 transition">
+                <div id="stat-low" class="text-xl font-bold text-rose-500">0</div>
+                <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">To Buy</div>
+            </button>
+        </div>
+
+        <!-- TAB 1: INVENTORY & TAB 2: EXPIRING SOON -->
+        <section id="view-inventory" class="space-y-4">
+            <!-- Search Bar -->
+            <div class="relative">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                <input id="search-input" type="text" placeholder="Search products..." 
+                    class="w-full pl-10 pr-9 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50 transition">
+                <button id="clear-search" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Category Filter Pills -->
+            <div id="category-filters" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Product List -->
+            <div id="inventory-list" class="space-y-3">
+                <!-- Populated by JS -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="inventory-empty" class="hidden text-center py-12 px-4">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                    <i data-lucide="inbox" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-semibold text-slate-700 dark:text-slate-200">No items found</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Tap the + button below to add your first household item.</p>
+            </div>
+        </section>
+
+        <!-- TAB 3: SHOPPING LIST -->
+        <section id="view-shopping" class="hidden space-y-4">
+            <!-- Manual Quick Add Grocery Form -->
+            <form id="quick-add-grocery-form" class="flex gap-2">
+                <input id="quick-grocery-input" type="text" placeholder="Add one-off item (e.g., Eggs, Bread)..." required
+                    class="flex-1 px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/50">
+                <button type="submit" class="px-4 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-sm flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                    <i data-lucide="plus" class="w-4 h-4"></i> Add
+                </button>
+            </form>
+
+            <!-- Auto-flagged Low Stock Section -->
+            <div>
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-500"></i> Auto-Flagged Low Stock
+                    </h2>
+                    <span id="auto-buy-count" class="text-xs font-semibold text-slate-500">0</span>
+                </div>
+                <div id="shopping-auto-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Manual One-off Items Section -->
+            <div class="pt-2">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                        <i data-lucide="list-plus" class="w-3.5 h-3.5 text-emerald-500"></i> Extra Grocery Items
+                    </h2>
+                    <span id="manual-buy-count" class="text-xs font-semibold text-slate-500">0</span>
+                </div>
+                <div id="shopping-manual-list" class="space-y-2.5"></div>
+            </div>
+
+            <!-- Empty Shopping State -->
+            <div id="shopping-empty" class="hidden text-center py-10 px-4">
+                <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 flex items-center justify-center text-emerald-500">
+                    <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+                </div>
+                <h3 class="font-semibold text-slate-700 dark:text-slate-200">All stocked up!</h3>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Nothing is low in stock and your shopping list is empty.</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Floating Action Button (Add Product) -->
+    <button id="fab-add" class="fixed right-5 bottom-24 z-30 w-14 h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg shadow-emerald-600/30 flex items-center justify-center transition transform active:scale-90" aria-label="Add Product">
+        <i data-lucide="plus" class="w-7 h-7"></i>
+    </button>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 bottom-nav-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-3 h-16">
+            <button data-tab="inventory" class="nav-btn flex flex-col items-center justify-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold transition">
+                <i data-lucide="layout-grid" class="w-5 h-5"></i>
+                <span class="text-[11px]">Inventory</span>
+            </button>
+            <button data-tab="expiring" class="nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 font-medium transition">
+                <div class="relative">
+                    <i data-lucide="clock-alert" class="w-5 h-5"></i>
+                    <span id="badge-expiring" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[11px]">Expiring</span>
+            </button>
+            <button data-tab="shopping" class="nav-btn relative flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 font-medium transition">
+                <div class="relative">
+                    <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                    <span id="badge-shopping" class="hidden absolute -top-1.5 -right-2.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[11px]">Shopping</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- MODAL: Add / Edit Product -->
+    <div id="product-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto animate-fade-in">
+            <div class="flex items-center justify-between mb-5">
+                <h2 id="modal-title" class="text-lg font-bold">Add Product</h2>
+                <button onclick="closeModal('product-modal')" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="product-form" class="space-y-4">
+                <input type="hidden" id="prod-id">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Product Name *</label>
+                    <input id="prod-name" type="text" required placeholder="e.g., Fresh Milk, Dish Soap"
+                        class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Category</label>
+                        <select id="prod-category" class="w-full px-3 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Pantry">Pantry</option>
+                            <option value="Fridge">Fridge</option>
+                            <option value="Freezer">Freezer</option>
+                            <option value="Toiletries">Toiletries</option>
+                            <option value="Household">Household</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Expiration Date</label>
+                        <input id="prod-expiry" type="date"
+                            class="w-full px-3 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Quantity</label>
+                        <div class="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+                            <button type="button" onclick="stepInput('prod-qty', -1)" class="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-lg">-</button>
+                            <input id="prod-qty" type="number" min="0" value="1" required class="w-full text-center bg-transparent text-sm font-bold focus:outline-none">
+                            <button type="button" onclick="stepInput('prod-qty', 1)" class="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-lg">+</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Min Stock Alert</label>
+                        <div class="flex items-center bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl overflow-hidden">
+                            <button type="button" onclick="stepInput('prod-min', -1)" class="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-lg">-</button>
+                            <input id="prod-min" type="number" min="0" value="1" class="w-full text-center bg-transparent text-sm font-bold focus:outline-none">
+                            <button type="button" onclick="stepInput('prod-min', 1)" class="w-11 h-11 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-lg">+</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-2 pt-3">
+                    <button type="button" id="btn-delete-prod" class="hidden px-4 py-3.5 bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 font-semibold rounded-2xl text-sm hover:bg-rose-100 transition">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                    <button type="submit" class="flex-1 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-sm shadow-sm transition active:scale-[0.98]">
+                        Save Product
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Restock Item from Shopping List -->
+    <div id="restock-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-bold">Restock Item</h2>
+                    <p id="restock-item-name" class="text-sm text-emerald-600 dark:text-emerald-400 font-medium"></p>
+                </div>
+                <button onclick="closeModal('restock-modal')" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <form id="restock-form" class="space-y-4">
+                <input type="hidden" id="restock-type">
+                <input type="hidden" id="restock-id">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Quantity Bought</label>
+                        <input id="restock-qty" type="number" min="1" value="1" required
+                            class="w-full px-4 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">New Expiration</label>
+                        <input id="restock-expiry" type="date"
+                            class="w-full px-3 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div id="restock-category-wrap" class="hidden">
+                    <label class="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5">Save to Category</label>
+                    <select id="restock-category" class="w-full px-3 py-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl text-sm">
+                        <option value="Pantry">Pantry</option>
+                        <option value="Fridge">Fridge</option>
+                        <option value="Freezer">Freezer</option>
+                        <option value="Toiletries">Toiletries</option>
+                        <option value="Household">Household</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-2xl text-sm shadow-sm transition active:scale-[0.98]">
+                    Move to Inventory
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: Settings / Backup / Share -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-slate-200 dark:border-slate-800 animate-fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg font-bold">Backup & Share Data</h2>
+                <button onclick="closeModal('settings-modal')" class="p-2 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-5 leading-relaxed">
+                All data is saved automatically on your phone. Export a JSON file to back up your list or send it to a family member's phone to import.
+            </p>
+            <div class="space-y-2.5">
+                <button id="btn-export" class="w-full flex items-center justify-between px-4 py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-2xl text-sm font-semibold transition">
+                    <span class="flex items-center gap-3"><i data-lucide="download" class="w-5 h-5 text-emerald-600"></i> Export Backup (JSON)</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                </button>
+                <label class="w-full flex items-center justify-between px-4 py-3.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 rounded-2xl text-sm font-semibold transition cursor-pointer">
+                    <span class="flex items-center gap-3"><i data-lucide="upload" class="w-5 h-5 text-blue-600"></i> Import Backup (JSON)</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400"></i>
+                    <input id="input-import" type="file" accept=".json,application/json" class="hidden">
+                </label>
+                <button id="btn-reset-demo" class="w-full flex items-center justify-between px-4 py-3.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-950/70 text-rose-600 dark:text-rose-400 rounded-2xl text-sm font-semibold transition">
+                    <span class="flex items-center gap-3"><i data-lucide="rotate-ccw" class="w-5 h-5"></i> Reset Demo Data</span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 opacity-60"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast" class="pointer-events-none fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-xl opacity-0 transition-opacity duration-300">
+        Saved!
+    </div>
+
+    <script>
+        /* =========================================================
+           1. STATE & CONSTANTS
+        ========================================================= */
+        const STORAGE_KEY = 'homestock_data_v1';
+        const THEME_KEY = 'homestock_theme';
+        const CATEGORIES = ['All', 'Pantry', 'Fridge', 'Freezer', 'Toiletries', 'Household'];
+
+        let activeTab = 'inventory'; // 'inventory' | 'expiring' | 'shopping'
+        let activeCategory = 'All';
+        let searchQuery = '';
+
+        let state = {
+            items: [],
+            manualGroceries: []
+        };
+
+        // Helper to generate date strings relative to today for demo data
+        function daysFromToday(offset) {
+            const d = new Date();
+            d.setDate(d.getDate() + offset);
+            return d.toISOString().split('T')[0];
+        }
+
+        function getDemoData() {
+            return {
+                items: [
+                    { id: '1', name: 'Fresh Milk (1L)', category: 'Fridge', qty: 1, minStock: 1, expiry: daysFromToday(-1) },
+                    { id: '2', name: 'Greek Yogurt', category: 'Fridge', qty: 2, minStock: 1, expiry: daysFromToday(4) },
+                    { id: '3', name: 'Chicken Breast', category: 'Freezer', qty: 1, minStock: 2, expiry: daysFromToday(18) },
+                    { id: '4', name: 'Jasmine Rice (5kg)', category: 'Pantry', qty: 1, minStock: 1, expiry: daysFromToday(180) },
+                    { id: '5', name: 'Dishwashing Liquid', category: 'Household', qty: 0, minStock: 1, expiry: '' },
+                    { id: '6', name: 'Toothpaste', category: 'Toiletries', qty: 2, minStock: 1, expiry: daysFromToday(240) },
+                    { id: '7', name: 'Canned Tuna', category: 'Pantry', qty: 3, minStock: 2, expiry: daysFromToday(25) }
+                ],
+                manualGroceries: [
+                    { id: 'm1', name: 'Eggs (1 dozen)' },
+                    { id: 'm2', name: 'Bananas' }
+                ]
+            };
+        }
+
+        /* =========================================================
+           2. PERSISTENCE & INITIALIZATION
+        ========================================================= */
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    state.items = Array.isArray(parsed.items) ? parsed.items : [];
+                    state.manualGroceries = Array.isArray(parsed.manualGroceries) ? parsed.manualGroceries : [];
+                } else {
+                    state = getDemoData();
+                    saveData();
+                }
+            } catch (e) {
+                console.error('Failed to load data:', e);
+                state = getDemoData();
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            } catch (e) {
+                showToast('Storage full or unavailable');
+            }
+        }
+
+        function initTheme() {
+            const saved = localStorage.getItem(THEME_KEY);
+            if (saved === 'dark' || (!saved && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+                document.documentElement.classList.add('dark');
+            }
+        }
+
+        /* =========================================================
+           3. EXPIRATION HELPERS
+        ========================================================= */
+        function getExpiryStatus(expiryStr) {
+            if (!expiryStr) {
+                return { status: 'none', days: 99999, label: 'No expiry', badgeClass: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400', borderClass: 'border-slate-200 dark:border-slate-800' };
+            }
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const exp = new Date(expiryStr + 'T00:00:00');
+            const diffDays = Math.round((exp - today) / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) {
+                return { status: 'expired', days: diffDays, label: `Expired ${Math.abs(diffDays)}d ago`, badgeClass: 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300', borderClass: 'border-rose-300 dark:border-rose-900/70' };
+            }
+            if (diffDays === 0) {
+                return { status: 'soon', days: 0, label: 'Expires today!', badgeClass: 'bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300', borderClass: 'border-orange-300 dark:border-orange-900/70' };
+            }
+            if (diffDays <= 7) {
+                return { status: 'soon', days: diffDays, label: `${diffDays}d left`, badgeClass: 'bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300', borderClass: 'border-orange-300 dark:border-orange-900/70' };
+            }
+            if (diffDays <= 30) {
+                return { status: 'warning', days: diffDays, label: `${diffDays}d left`, badgeClass: 'bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300', borderClass: 'border-amber-200 dark:border-amber-900/50' };
+            }
+            return { status: 'good', days: diffDays, label: `${diffDays}d left`, badgeClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300', borderClass: 'border-slate-200 dark:border-slate-800' };
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.add('opacity-0'), 2200);
+        }
+
+        /* =========================================================
+           4. RENDERING
+        ========================================================= */
+        function renderCategoryPills() {
+            const container = document.getElementById('category-filters');
+            container.innerHTML = CATEGORIES.map(cat => {
+                const active = cat === activeCategory;
+                return `<button onclick="setCategory('${cat}')" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
+                    active 
+                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm' 
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
+                }">${cat}</button>`;
+            }).join('');
+        }
+
+        function renderApp() {
+            // Compute stats
+            const expiringCount = state.items.filter(i => {
+                const st = getExpiryStatus(i.expiry);
+                return st.status === 'expired' || st.status === 'soon' || st.status === 'warning';
+            }).length;
+
+            const autoBuyItems = state.items.filter(i => i.qty <= (i.minStock ?? 1));
+            const totalShoppingCount = autoBuyItems.length + state.manualGroceries.length;
+
+            // Update top summary cards
+            document.getElementById('stat-total').textContent = state.items.length;
+            document.getElementById('stat-expiring').textContent = expiringCount;
+            document.getElementById('stat-low').textContent = totalShoppingCount;
+
+            // Update bottom nav badges
+            const bExp = document.getElementById('badge-expiring');
+            bExp.textContent = expiringCount;
+            bExp.classList.toggle('hidden', expiringCount === 0);
+
+            const bShop = document.getElementById('badge-shopping');
+            bShop.textContent = totalShoppingCount;
+            bShop.classList.toggle('hidden', totalShoppingCount === 0);
+
+            // Toggle views
+            const isShopping = activeTab === 'shopping';
+            document.getElementById('view-inventory').classList.toggle('hidden', isShopping);
+            document.getElementById('stats-strip').classList.toggle('hidden', isShopping);
+            document.getElementById('view-shopping').classList.toggle('hidden', !isShopping);
+            document.getElementById('fab-add').classList.toggle('hidden', isShopping);
+
+            // Header subtitle
+            const subtitle = document.getElementById('header-subtitle');
+            if (activeTab === 'inventory') subtitle.textContent = 'Family Inventory';
+            else if (activeTab === 'expiring') subtitle.textContent = 'Expiring Within 30 Days';
+            else subtitle.textContent = 'Grocery Shopping List';
+
+            // Update nav button active styles
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                const isAct = btn.dataset.tab === activeTab;
+                btn.classList.toggle('text-emerald-600', isAct);
+                btn.classList.toggle('dark:text-emerald-400', isAct);
+                btn.classList.toggle('font-semibold', isAct);
+                btn.classList.toggle('text-slate-500', !isAct);
+                btn.classList.toggle('dark:text-slate-400', !isAct);
+                btn.classList.toggle('font-medium', !isAct);
+            });
+
+            if (isShopping) {
+                renderShoppingList(autoBuyItems);
+            } else {
+                renderCategoryPills();
+                renderInventory();
+            }
+
+            lucide.createIcons();
+        }
+
+        function renderInventory() {
+            const listEl = document.getElementById('inventory-list');
+            const emptyEl = document.getElementById('inventory-empty');
+
+            let filtered = state.items.filter(item => {
+                const matchesCat = activeCategory === 'All' || item.category === activeCategory;
+                const matchesSearch = item.name.toLowerCase().includes(searchQuery.toLowerCase());
+                if (activeTab === 'expiring') {
+                    const st = getExpiryStatus(item.expiry);
+                    return matchesCat && matchesSearch && (st.status === 'expired' || st.status === 'soon' || st.status === 'warning');
+                }
+                return matchesCat && matchesSearch;
+            });
+
+            // Sort: soonest expiry first
+            filtered.sort((a, b) => getExpiryStatus(a.expiry).days - getExpiryStatus(b.expiry).days);
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            listEl.innerHTML = filtered.map(item => {
+                const exp = getExpiryStatus(item.expiry);
+                const isLow = item.qty <= (item.minStock ?? 1);
+                return `
+                <div class="bg-white dark:bg-slate-900 border ${exp.borderClass} rounded-2xl p-3.5 shadow-sm flex items-center justify-between gap-3 animate-fade-in">
+                    <div class="flex-1 min-w-0 cursor-pointer" onclick="openEditProduct('${item.id}')">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${escapeHtml(item.category)}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md ${exp.badgeClass}">${exp.label}</span>
+                            ${isLow ? '<span class="text-[10px] font-bold text-rose-600 dark:text-rose-400">LOW</span>' : ''}
+                        </div>
+                        <h3 class="font-semibold text-sm text-slate-900 dark:text-white truncate">${escapeHtml(item.name)}</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            ${item.expiry ? `Exp: ${item.expiry}` : 'Tap to set expiry'} • Min: ${item.minStock ?? 1}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="adjustQty('${item.id}', -1)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center font-bold text-lg active:scale-90 transition" aria-label="Decrease">-</button>
+                        <span class="w-7 text-center text-sm font-bold ${item.qty === 0 ? 'text-rose-500' : ''}">${item.qty}</span>
+                        <button onclick="adjustQty('${item.id}', 1)" class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 flex items-center justify-center font-bold text-lg active:scale-90 transition" aria-label="Increase">+</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function renderShoppingList(autoBuyItems) {
+            const autoList = document.getElementById('shopping-auto-list');
+            const manualList = document.getElementById('shopping-manual-list');
+            const emptyEl = document.getElementById('shopping-empty');
+
+            document.getElementById('auto-buy-count').textContent = autoBuyItems.length;
+            document.getElementById('manual-buy-count').textContent = state.manualGroceries.length;
+
+            if (autoBuyItems.length === 0 && state.manualGroceries.length === 0) {
+                autoList.innerHTML = '';
+                manualList.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            autoList.innerHTML = autoBuyItems.length === 0
+                ? `<p class="text-xs text-slate-400 px-1 py-2">No low-stock items right now.</p>`
+                : autoBuyItems.map(item => `
+                <div class="bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button onclick="openRestockModal('inventory', '${item.id}')" class="w-7 h-7 rounded-lg border-2 border-rose-400 flex items-center justify-center text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 shrink-0 transition" aria-label="Check off and restock">
+                            <i data-lucide="check" class="w-4 h-4 opacity-40 hover:opacity-100"></i>
+                        </button>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-sm truncate">${escapeHtml(item.name)}</div>
+                            <div class="text-xs text-rose-500 font-medium">${item.qty === 0 ? 'Out of stock' : `Only ${item.qty} left`} • ${escapeHtml(item.category)}</div>
+                        </div>
+                    </div>
+                    <button onclick="openRestockModal('inventory', '${item.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold shrink-0 hover:bg-emerald-700 transition">
+                        Restock
+                    </button>
+                </div>`).join('');
+
+            manualList.innerHTML = state.manualGroceries.length === 0
+                ? `<p class="text-xs text-slate-400 px-1 py-2">Add extra items above like eggs or bread.</p>`
+                : state.manualGroceries.map(g => `
+                <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3 shadow-sm">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <button onclick="openRestockModal('manual', '${g.id}')" class="w-7 h-7 rounded-lg border-2 border-slate-300 dark:border-slate-600 flex items-center justify-center text-emerald-500 hover:border-emerald-500 shrink-0 transition" aria-label="Restock">
+                            <i data-lucide="check" class="w-4 h-4 opacity-30 hover:opacity-100"></i>
+                        </button>
+                        <span class="font-medium text-sm truncate">${escapeHtml(g.name)}</span>
+                    </div>
+                    <button onclick="deleteManualGrocery('${g.id}')" class="p-2 text-slate-400 hover:text-rose-500 transition" aria-label="Delete">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                </div>`).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+        }
+
+        /* =========================================================
+           5. USER ACTIONS
+        ========================================================= */
+        function switchTab(tab) {
+            activeTab = tab;
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function setCategory(cat) {
+            activeCategory = cat;
+            renderApp();
+        }
+
+        function adjustQty(id, delta) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            item.qty = Math.max(0, item.qty + delta);
+            saveData();
+            renderApp();
+        }
+
+        function stepInput(inputId, delta) {
+            const el = document.getElementById(inputId);
+            el.value = Math.max(0, (parseInt(el.value, 10) || 0) + delta);
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.add('hidden');
+        }
+
+        function openAddProduct() {
+            document.getElementById('modal-title').textContent = 'Add Product';
+            document.getElementById('prod-id').value = '';
+            document.getElementById('prod-name').value = '';
+            document.getElementById('prod-category').value = activeCategory !== 'All' ? activeCategory : 'Pantry';
+            document.getElementById('prod-qty').value = 1;
+            document.getElementById('prod-min').value = 1;
+            document.getElementById('prod-expiry').value = '';
+            document.getElementById('btn-delete-prod').classList.add('hidden');
+            openModal('product-modal');
+        }
+
+        function openEditProduct(id) {
+            const item = state.items.find(i => i.id === id);
+            if (!item) return;
+            document.getElementById('modal-title').textContent = 'Edit Product';
+            document.getElementById('prod-id').value = item.id;
+            document.getElementById('prod-name').value = item.name;
+            document.getElementById('prod-category').value = item.category;
+            document.getElementById('prod-qty').value = item.qty;
+            document.getElementById('prod-min').value = item.minStock ?? 1;
+            document.getElementById('prod-expiry').value = item.expiry || '';
+            document.getElementById('btn-delete-prod').classList.remove('hidden');
+            openModal('product-modal');
+        }
+
+        function openRestockModal(type, id) {
+            document.getElementById('restock-type').value = type;
+            document.getElementById('restock-id').value = id;
+            document.getElementById('restock-qty').value = 1;
+            document.getElementById('restock-expiry').value = daysFromToday(14);
+            const catWrap = document.getElementById('restock-category-wrap');
+
+            if (type === 'inventory') {
+                const item = state.items.find(i => i.id === id);
+                if (!item) return;
+                document.getElementById('restock-item-name').textContent = item.name;
+                catWrap.classList.add('hidden');
+            } else {
+                const g = state.manualGroceries.find(x => x.id === id);
+                if (!g) return;
+                document.getElementById('restock-item-name').textContent = g.name;
+                catWrap.classList.remove('hidden');
+            }
+            openModal('restock-modal');
+        }
+
+        function deleteManualGrocery(id) {
+            state.manualGroceries = state.manualGroceries.filter(g => g.id !== id);
+            saveData();
+            renderApp();
+            showToast('Removed from list');
+        }
+
+        /* =========================================================
+           6. EVENT LISTENERS
+        ========================================================= */
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        document.getElementById('fab-add').addEventListener('click', openAddProduct);
+        document.getElementById('settings-btn').addEventListener('click', () => openModal('settings-modal'));
+
+        document.getElementById('theme-toggle').addEventListener('click', () => {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light');
+        });
+
+        // Search input
+        const searchInput = document.getElementById('search-input');
+        const clearSearchBtn = document.getElementById('clear-search');
+        searchInput.addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            clearSearchBtn.classList.toggle('hidden', !searchQuery);
+            renderInventory();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+            searchInput.value = '';
+            searchQuery = '';
+            clearSearchBtn.classList.add('hidden');
+            renderInventory();
+        });
+
+        // Save Product Form
+        document.getElementById('product-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const id = document.getElementById('prod-id').value;
+            const payload = {
+                id: id || 'item_' + Date.now(),
+                name: document.getElementById('prod-name').value.trim(),
+                category: document.getElementById('prod-category').value,
+                qty: parseInt(document.getElementById('prod-qty').value, 10) || 0,
+                minStock: parseInt(document.getElementById('prod-min').value, 10) || 0,
+                expiry: document.getElementById('prod-expiry').value
+            };
+
+            if (id) {
+                const idx = state.items.findIndex(i => i.id === id);
+                if (idx !== -1) state.items[idx] = payload;
+                showToast('Product updated');
+            } else {
+                state.items.unshift(payload);
+                showToast('Product added');
+            }
+            saveData();
+            closeModal('product-modal');
+            renderApp();
+        });
+
+        // Delete Product
+        document.getElementById('btn-delete-prod').addEventListener('click', () => {
+            const id = document.getElementById('prod-id').value;
+            state.items = state.items.filter(i => i.id !== id);
+            saveData();
+            closeModal('product-modal');
+            renderApp();
+            showToast('Product deleted');
+        });
+
+        // Quick add one-off grocery
+        document.getElementById('quick-add-grocery-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const input = document.getElementById('quick-grocery-input');
+            const name = input.value.trim();
+            if (!name) return;
+            state.manualGroceries.unshift({ id: 'm_' + Date.now(), name });
+            input.value = '';
+            saveData();
+            renderApp();
+            showToast('Added to shopping list');
+        });
+
+        // Restock Form Submit
+        document.getElementById('restock-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const type = document.getElementById('restock-type').value;
+            const id = document.getElementById('restock-id').value;
+            const qtyBought = parseInt(document.getElementById('restock-qty').value, 10) || 1;
+            const newExpiry = document.getElementById('restock-expiry').value;
+
+            if (type === 'inventory') {
+                const item = state.items.find(i => i.id === id);
+                if (item) {
+                    item.qty += qtyBought;
+                    if (newExpiry) item.expiry = newExpiry;
+                }
+            } else {
+                const g = state.manualGroceries.find(x => x.id === id);
+                if (g) {
+                    state.items.unshift({
+                        id: 'item_' + Date.now(),
+                        name: g.name,
+                        category: document.getElementById('restock-category').value,
+                        qty: qtyBought,
+                        minStock: 1,
+                        expiry: newExpiry
+                    });
+                    state.manualGroceries = state.manualGroceries.filter(x => x.id !== id);
+                }
+            }
+            saveData();
+            closeModal('restock-modal');
+            renderApp();
+            showToast('Restocked into inventory!');
+        });
+
+        // Backup Export JSON
+        document.getElementById('btn-export').addEventListener('click', () => {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `homestock-backup-${new Date().toISOString().split('T')[0]}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('Backup exported!');
+        });
+
+        // Backup Import JSON
+        document.getElementById('input-import').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const parsed = JSON.parse(ev.target.result);
+                    if (Array.isArray(parsed.items)) {
+                        state.items = parsed.items;
+                        state.manualGroceries = Array.isArray(parsed.manualGroceries) ? parsed.manualGroceries : [];
+                        saveData();
+                        closeModal('settings-modal');
+                        renderApp();
+                        showToast('Backup imported successfully!');
+                    } else {
+                        showToast('Invalid backup file format');
+                    }
+                } catch {
+                    showToast('Could not read JSON file');
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        });
+
+        // Reset Demo Data
+        document.getElementById('btn-reset-demo').addEventListener('click', () => {
+            state = getDemoData();
+            saveData();
+            closeModal('settings-modal');
+            renderApp();
+            showToast('Demo data restored');
+        });
+
+        // Close modals on backdrop click
+        document.querySelectorAll('[id$="-modal"]').forEach(modal => {
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeModal(modal.id);
+            });
+        });
+
+        // Boot App
+        initTheme();
+        loadData();
+        renderApp();
+    </script>
+</body>
+</html>
